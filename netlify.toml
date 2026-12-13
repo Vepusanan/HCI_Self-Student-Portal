@@ -1,0 +1,13 @@
+# Netlify build settings for the Vite + React prototype.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# The app uses hash-based routes (#/fees), but send any direct path back to the app too.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
