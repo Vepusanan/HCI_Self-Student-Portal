@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../components/Icon';
+import { TermStrip } from '../components/Term';
 import { Badge, Button, Card, EmptyState, Field, PageHeader, SegmentGauge } from '../components/ui';
 import { gradePoints, results } from '../data/mockData';
 import { classification, cumulativeGpa, gpa, PROGRAMME_CREDITS, totalCreditsEarned } from '../lib/academics';
@@ -45,6 +46,7 @@ export default function Results() {
           </Button>
         }
       />
+      <TermStrip keys={['gpa', 'cgpa', 'credit']} />
 
       <Card>
         <form className="filter-row" onSubmit={(e) => e.preventDefault()} aria-label="Choose results to view">

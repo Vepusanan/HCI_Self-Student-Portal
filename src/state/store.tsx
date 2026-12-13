@@ -8,6 +8,7 @@ import {
   initialTransactions,
   requestCategories,
 } from '../data/mockData';
+import { amaya, initialOtherRequests, initialOtherTransactions } from '../data/staffData';
 import { formatMoney, makeReference, uid } from '../lib/format';
 import type {
   Activity,
@@ -16,23 +17,54 @@ import type {
   AppState,
   PaymentMethod,
   RequestCategory,
+  AuditEntry,
+  RequestStatus,
   Settings,
+  StaffActivity,
   Transaction,
 } from '../types';
 
 export const STORAGE_KEY = 'usj-portal-demo-state-v1';
 
 const prefersDark = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+const prefers = (q: string) => typeof window !== 'undefined' && Boolean(window.matchMedia?.(q).matches);
+
+export const FONT_SCALES = [0.875, 1, 1.125, 1.25, 1.375, 1.5];
+
+export type DisplaySettings = Pick<Settings, 'fontScale' | 'highContrast' | 'reduceMotion' | 'underlineLinks' | 'textSpacing' | 'readableFont'>;
+
+export function applyDisplaySettings(s: DisplaySettings) {
+  const r = document.documentElement;
+  r.style.setProperty('--font-scale', String(s.fontScale));
+  r.toggleAttribute('data-high-contrast', s.highContrast);
+  r.toggleAttribute('data-reduce-motion', s.reduceMotion);
+  r.toggleAttribute('data-underline-links', s.underlineLinks);
+  r.toggleAttribute('data-text-spacing', s.textSpacing);
+  r.toggleAttribute('data-readable-font', s.readableFont);
+}
 
 function initialState(): AppState {
   return {
     registration: { selectedIds: [], status: 'not-started', submittedIds: [] },
+    registrationLog: [],
+    otherRequests: initialOtherRequests,
+    otherTransactions: initialOtherTransactions,
+    staffLog: [
+      { id: 's1', date: '2026-12-12T16:40:00', icon: 'checkCircle', text: 'Verified payment TXN-2026-4388740 (Tharindu Silva)' },
+      { id: 's2', date: '2026-12-11T11:05:00', icon: 'file', text: 'Started review of REQ-2026-10950 (Nadeesha Wickramasinghe)' },
+    ],
     fees: initialFees,
     transactions: initialTransactions,
     requests: initialRequests,
     notifications: initialNotifications,
     activities: initialActivities,
-    settings: { ...defaultSettings, theme: prefersDark() ? 'dark' : 'light' },
+    // Start from the operating-system preferences where the browser exposes them.
+    settings: {
+      ...defaultSettings,
+      theme: prefersDark() ? 'dark' : 'light',
+      highContrast: prefers('(prefers-contrast: more)'),
+      reduceMotion: prefers('(prefers-reduced-motion: reduce)'),
+    },
     sidebarCollapsed: false,
     signedOut: false,
   };
@@ -44,7 +76,11 @@ function load(): AppState {
     if (!raw) return initialState();
     const saved = JSON.parse(raw) as Partial<AppState>;
     const base = initialState();
+    const legacy = saved.settings as (Partial<Settings> & { largerText?: boolean }) | undefined;
     const merged: AppState = { ...base, ...saved, settings: { ...base.settings, ...saved.settings } };
+    // Older saved data used a single "larger text" switch.
+    if (legacy?.largerText && legacy.fontScale === undefined) merged.settings.fontScale = 1.125;
+    if (!FONT_SCALES.includes(merged.settings.fontScale)) merged.settings.fontScale = 1;
     // Older saved data could be "draft" with nothing selected; treat that as not started.
     if (merged.registration.status === 'draft' && !merged.registration.selectedIds.length) {
       merged.registration = { ...merged.registration, status: 'not-started' };
@@ -62,6 +98,13 @@ interface PaymentInput {
   method: PaymentMethod;
   methodDetail: string;
   outcome: PaymentOutcome;
+  /** Transaction reference created before processing starts (acts like an idempotency key). */
+  ref?: string;
+}
+
+export interface Decision {
+  summary: string;
+  nextSteps: string[];
 }
 
 interface RequestInput {
@@ -84,6 +127,9 @@ interface Store {
   // requests
   submitRequest: (input: RequestInput) => AdminRequest;
   advanceRequest: (ref: string) => void;
+  // staff console
+  staffSetRequestStatus: (ref: string, next: RequestStatus, decision?: Decision) => void;
+  staffVerifyPayment: (ref: string, result: 'Paid' | 'Failed') => void;
   // notifications
   markRead: (id: string) => void;
   markAllRead: () => void;
@@ -110,6 +156,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.settings.theme === 'dark' ? '#0a0a0b' : '#f4f2f0');
   }, [state.settings.theme]);
 
+  // Apply the display / accessibility preferences to <html> so every page and portal picks them up.
+  const { fontScale, highContrast, reduceMotion, underlineLinks, textSpacing, readableFont } = state.settings;
+  useEffect(() => {
+    applyDisplaySettings({ fontScale, highContrast, reduceMotion, underlineLinks, textSpacing, readableFont });
+  }, [fontScale, highContrast, reduceMotion, underlineLinks, textSpacing, readableFont]);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -118,11 +170,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [state]);
 
-  // Apply the colour theme to the whole document (also styles native controls via color-scheme).
-  useEffect(() => {
-    document.documentElement.dataset.theme = state.settings.theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.settings.theme === 'dark' ? '#0a0a0b' : '#f4f2f0');
-  }, [state.settings.theme]);
 
   const notify = (s: AppState, n: Omit<AppNotification, 'id' | 'read' | 'date'>): AppNotification[] => [
     { ...n, id: uid(), read: false, date: new Date().toISOString() },
@@ -130,6 +177,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   ];
   const log = (s: AppState, icon: string, text: string): Activity[] =>
     [{ id: uid(), icon, text, date: new Date().toISOString() }, ...s.activities].slice(0, 12);
+  const audit = (s: AppState, actor: AuditEntry['actor'], action: string, detail: string): AuditEntry[] => [
+    { id: uid(), date: new Date().toISOString(), actor, action, detail },
+    ...s.registrationLog,
+  ];
+  const staffNote = (s: AppState, icon: string, text: string): StaffActivity[] =>
+    [{ id: uid(), icon, text, date: new Date().toISOString() }, ...s.staffLog].slice(0, 20);
 
   const toggleCourse = useCallback((id: string) => {
     setState((s) => {
@@ -175,6 +228,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           route: '/registration',
         }),
         activities: log(s, 'book', `Registered for ${count} Semester 2 courses (${reference})`),
+        registrationLog: audit(
+          s,
+          'Student',
+          s.registrationLog.length ? 'Resubmitted' : 'Submitted',
+          `${count} courses: ${s.registration.selectedIds.map((id) => id.split('-')[0]).join(', ')} · ${reference}`,
+        ),
       };
     });
     return { reference, submittedAt };
@@ -185,6 +244,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ...s,
       registration: { ...s.registration, status: 'draft', selectedIds: [...s.registration.submittedIds] },
       activities: log(s, 'edit', 'Reopened Semester 2 registration to make changes'),
+      registrationLog: audit(s, 'Student', 'Reopened for changes', `Previous reference ${s.registration.reference ?? '—'}`),
     }));
   }, []);
 
@@ -193,7 +253,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const now = new Date().toISOString();
     const status = input.outcome === 'success' ? 'Paid' : input.outcome === 'failed' ? 'Failed' : 'Pending';
     const txn: Transaction = {
-      ref: makeReference('TXN', 7),
+      ref: input.ref ?? makeReference('TXN', 7),
       feeId: fee.id,
       description: fee.description,
       amount: fee.amount,
@@ -329,6 +389,86 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  /** Staff decision on any request (the student's own or a mock student's). Notifies the student in plain language. */
+  const staffSetRequestStatus = useCallback((ref: string, next: RequestStatus, decision?: Decision) => {
+    setState((s) => {
+      const now = new Date().toISOString();
+      const note =
+        next === 'Under Review'
+          ? 'A staff member is reviewing your request.'
+          : next === 'Approved'
+            ? decision?.summary || 'Your request has been approved.'
+            : 'Your request was not approved. The reason and next steps are shown below.';
+      const update = <T extends AdminRequest>(r: T): T => ({
+        ...r,
+        status: next,
+        expectedResponse:
+          next === 'Under Review' ? 'Decision expected within 3 working days' : next === 'Approved' ? 'Completed' : 'Decision made',
+        history: [...r.history, { status: next, date: now, note }],
+        outcome: decision ?? r.outcome,
+      });
+      const own = s.requests.find((r) => r.reference === ref);
+      const other = s.otherRequests.find((r) => r.reference === ref);
+      if (!own && !other) return s;
+      const who = own ? amaya.name : other!.student.name;
+      const verb = next === 'Under Review' ? 'Started review of' : next === 'Approved' ? 'Approved' : 'Declined';
+      const base = {
+        ...s,
+        staffLog: staffNote(s, next === 'Rejected' ? 'xCircle' : next === 'Approved' ? 'checkCircle' : 'clock', `${verb} ${ref} (${who})`),
+      };
+      if (other) return { ...base, otherRequests: s.otherRequests.map((r) => (r.reference === ref ? update(r) : r)) };
+      return {
+        ...base,
+        requests: s.requests.map((r) => (r.reference === ref ? update(r) : r)),
+        notifications: notify(s, {
+          type: 'request',
+          title: `Request ${ref} ${next === 'Under Review' ? 'is under review' : next === 'Approved' ? 'was approved' : 'was not approved'}`,
+          message: next === 'Rejected' ? decision?.summary ?? note : note,
+          route: `/requests?ref=${ref}`,
+        }),
+        activities: log(s, next === 'Approved' ? 'checkCircle' : next === 'Rejected' ? 'xCircle' : 'clock', `Request ${ref} moved to ${next}`),
+      };
+    });
+  }, []);
+
+  /** Staff confirm a pending payment with the bank (simulated reconciliation). */
+  const staffVerifyPayment = useCallback((ref: string, result: 'Paid' | 'Failed') => {
+    setState((s) => {
+      const now = new Date().toISOString();
+      const own = s.transactions.find((t) => t.ref === ref);
+      const other = s.otherTransactions.find((t) => t.ref === ref);
+      if (!own && !other) return s;
+      const who = own ? amaya.name : other!.student.name;
+      const staffLog = staffNote(s, result === 'Paid' ? 'checkCircle' : 'xCircle', `${result === 'Paid' ? 'Confirmed' : 'Marked not received'} ${ref} (${who})`);
+      if (other) {
+        return { ...s, staffLog, otherTransactions: s.otherTransactions.map((t) => (t.ref === ref ? { ...t, status: result } : t)) };
+      }
+      const t = own!;
+      return {
+        ...s,
+        staffLog,
+        transactions: s.transactions.map((x) => (x.ref === ref ? { ...x, status: result, date: now } : x)),
+        fees: s.fees.map((f) =>
+          f.id !== t.feeId
+            ? f
+            : result === 'Paid'
+              ? { ...f, status: 'paid', paidOn: now, transactionRef: ref }
+              : { ...f, status: 'outstanding', transactionRef: undefined },
+        ),
+        notifications: notify(s, {
+          type: result === 'Paid' ? 'payment-confirmation' : 'payment',
+          title: result === 'Paid' ? 'Payment confirmed by Finance (simulated)' : 'Payment not received',
+          message:
+            result === 'Paid'
+              ? `${t.description} – ${formatMoney(t.amount)} is now Paid. Ref ${ref}.`
+              : `The bank did not complete ${ref}. No money was taken. You can pay ${t.description} again.`,
+          route: '/fees',
+        }),
+        activities: log(s, result === 'Paid' ? 'checkCircle' : 'xCircle', `Payment ${ref} ${result === 'Paid' ? 'confirmed' : 'not received'}`),
+      };
+    });
+  }, []);
+
   const markRead = useCallback((id: string) => {
     setState((s) => ({ ...s, notifications: s.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) }));
   }, []);
@@ -345,7 +485,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => setState((s) => ({ ...s, signedOut: true })), []);
   const signIn = useCallback(() => setState((s) => ({ ...s, signedOut: false })), []);
   const resetDemo = useCallback(
-    () => setState((s) => ({ ...initialState(), settings: { ...initialState().settings, theme: s.settings.theme } })),
+    () =>
+      setState((s) => {
+        // Keep the student's display and accessibility preferences; reset only the demo data.
+        const { theme, fontScale, highContrast, reduceMotion, underlineLinks, textSpacing, readableFont } = s.settings;
+        const base = initialState();
+        return { ...base, settings: { ...base.settings, theme, fontScale, highContrast, reduceMotion, underlineLinks, textSpacing, readableFont } };
+      }),
     [],
   );
 
@@ -360,6 +506,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       resolvePending,
       submitRequest,
       advanceRequest,
+      staffSetRequestStatus,
+      staffVerifyPayment,
       markRead,
       markAllRead,
       updateSettings,
@@ -378,6 +526,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       resolvePending,
       submitRequest,
       advanceRequest,
+      staffSetRequestStatus,
+      staffVerifyPayment,
       markRead,
       markAllRead,
       updateSettings,

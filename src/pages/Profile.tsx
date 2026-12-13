@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Icon } from '../components/Icon';
+import { DisplayOptions } from '../components/DisplayOptions';
 import { Button, Card, ConfirmDialog, describedBy, Field, PageHeader, Toggle, useToast } from '../components/ui';
 import { student, UNIVERSITY } from '../data/mockData';
 import { navigate } from '../lib/router';
@@ -90,58 +90,37 @@ export default function Profile({ tab }: { tab: 'details' | 'settings' }) {
         </Card>
 
         <div id="settings" className="span-3">
-          <Card title="Settings" icon="settings">
-            <fieldset className="appearance">
-              <legend className="toggle-label">Appearance</legend>
-              <div className="segmented">
-                {(['light', 'dark'] as const).map((t) => (
-                  <label key={t} className={`segment${state.settings.theme === t ? ' segment-on' : ''}`}>
-                    <input
-                      type="radio"
-                      name="theme"
-                      value={t}
-                      checked={state.settings.theme === t}
-                      onChange={() => updateSettings({ theme: t })}
-                    />
-                    <Icon name={t === 'light' ? 'sun' : 'moon'} size={18} />
-                    {t === 'light' ? 'Light' : 'Dark'}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="settings-list">
-              <Toggle
-                id="s-email"
-                label="Email notifications"
-                description="Payment, request and registration updates."
-                checked={state.settings.emailNotifications}
-                onChange={(v) => {
-                  updateSettings({ emailNotifications: v });
-                  toast({ tone: 'info', title: `Email notifications turned ${v ? 'on' : 'off'}` });
-                }}
-              />
-              <Toggle
-                id="s-sms"
-                label="SMS deadline reminders"
-                description="3 days before each deadline."
-                checked={state.settings.smsNotifications}
-                onChange={(v) => {
-                  updateSettings({ smsNotifications: v });
-                  toast({ tone: 'info', title: `SMS reminders turned ${v ? 'on' : 'off'}` });
-                }}
-              />
-              <Toggle
-                id="s-text"
-                label="Larger text"
-                description="Bigger text everywhere."
-                checked={state.settings.largerText}
-                onChange={(v) => updateSettings({ largerText: v })}
-              />
-            </div>
+          <Card title="Display & accessibility" icon="accessibility">
+            <DisplayOptions idPrefix="profile" />
           </Card>
         </div>
 
-        <Card title="Accessibility" icon="shield" className="span-2">
+        <Card title="Notifications" icon="bell" className="span-3">
+          <div className="settings-list">
+            <Toggle
+              id="s-email"
+              label="Email notifications"
+              description="Payment, request and registration updates."
+              checked={state.settings.emailNotifications}
+              onChange={(v) => {
+                updateSettings({ emailNotifications: v });
+                toast({ tone: 'info', title: `Email notifications turned ${v ? 'on' : 'off'}` });
+              }}
+            />
+            <Toggle
+              id="s-sms"
+              label="SMS deadline reminders"
+              description="3 days before each deadline."
+              checked={state.settings.smsNotifications}
+              onChange={(v) => {
+                updateSettings({ smsNotifications: v });
+                toast({ tone: 'info', title: `SMS reminders turned ${v ? 'on' : 'off'}` });
+              }}
+            />
+          </div>
+        </Card>
+
+        <Card title="Accessibility standards" icon="shield" className="span-2">
           <dl className="std-list">
             <div>
               <dt>WCAG 2.2</dt>

@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
+import { TermStrip } from '../components/Term';
 import {
   Alert,
   Button,
@@ -14,7 +15,7 @@ import {
   useToast,
 } from '../components/ui';
 import { banks, student, UNIVERSITY } from '../data/mockData';
-import { dueLabel, formatDate, formatDateTime, formatMoney, wait } from '../lib/format';
+import { dueLabel, formatDate, formatDateTime, formatMoney, makeReference, wait } from '../lib/format';
 import { downloadReceipt, printReceipt } from '../lib/receipt';
 import { useStore, type PaymentOutcome } from '../state/store';
 import type { Fee, PaymentMethod, Transaction } from '../types';
@@ -365,6 +366,7 @@ export default function Fees() {
   const [bankError, setBankError] = useState('');
   const [outcome, setOutcome] = useState<PaymentOutcome>('success');
   const [processing, setProcessing] = useState(false);
+  const [pendingRef, setPendingRef] = useState('');
   const [txn, setTxn] = useState<Transaction | null>(null);
   const [checkingRef, setCheckingRef] = useState<string | null>(null);
   const lock = useRef(false);
@@ -396,9 +398,12 @@ export default function Fees() {
   const payNow = async () => {
     if (lock.current || !fee || !method) return; // prevents duplicate submissions
     lock.current = true;
+    // The reference exists before the "bank" responds, so an interrupted payment can still be traced (idempotency key).
+    const ref = makeReference('TXN', 7);
+    setPendingRef(ref);
     setProcessing(true);
     await wait(2800);
-    const t = recordPayment({ feeId: fee.id, method, methodDetail: methodDetailFor(method, card, bank), outcome });
+    const t = recordPayment({ ref, feeId: fee.id, method, methodDetail: methodDetailFor(method, card, bank), outcome });
     setTxn(t);
     setProcessing(false);
     lock.current = false;
@@ -438,6 +443,7 @@ export default function Fees() {
       <DemoNotice>
         Demo only – payments are <strong>simulated</strong>. No real money moves.
       </DemoNotice>
+      {step === null && <TermStrip keys={['pending', 'reference']} />}
 
       {checkingRef && (
         <Alert tone="info" icon="refresh" title={`Checking ${checkingRef}…`} role="status" />
@@ -458,6 +464,9 @@ export default function Fees() {
               <h2 className="processing-title" id="pay-step-heading" tabIndex={-1}>
                 Payment processing. Please do not submit again.
               </h2>
+              <p>
+                Reference <strong className="mono">{pendingRef}</strong>
+              </p>
               <p className="processing-warn">
                 <Icon name="alert" size={18} /> Don't refresh or go back.
               </p>
@@ -664,7 +673,7 @@ export default function Fees() {
                     [
                       ['success', 'Success'],
                       ['failed', 'Failed'],
-                      ['pending', 'Pending'],
+                      ['pending', 'Pending (connection lost)'],
                     ] as [PaymentOutcome, string][]
                   ).map(([v, l]) => (
                     <label key={v} className="radio-inline">

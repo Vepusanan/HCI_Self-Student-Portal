@@ -50,7 +50,12 @@ export const defaultSettings: Settings = {
   phone: student.phone,
   emailNotifications: true,
   smsNotifications: false,
-  largerText: false,
+  fontScale: 1,
+  highContrast: false,
+  reduceMotion: false,
+  underlineLinks: false,
+  textSpacing: false,
+  readableFont: false,
   theme: 'dark',
 };
 

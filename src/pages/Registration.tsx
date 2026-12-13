@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
+import { TermStrip } from '../components/Term';
 import {
   Alert,
   Badge,
@@ -219,6 +220,7 @@ function ChooseStep({ onNext }: { onNext: () => void }) {
         <p className="muted">
           Pick {REGISTRATION_RULES.minCredits}–{REGISTRATION_RULES.maxCredits} credits.
         </p>
+        <TermStrip keys={['credit', 'prerequisite', 'core', 'elective', 'group']} />
         <div className="toolbar" role="search">
           <div className="search">
             <Icon name="search" size={18} />
@@ -235,7 +237,7 @@ function ChooseStep({ onNext }: { onNext: () => void }) {
           </div>
           <label className="check-inline">
             <input type="checkbox" checked={eligibleOnly} onChange={(e) => setEligibleOnly(e.target.checked)} />
-            Eligible only
+            Only courses I can take
           </label>
         </div>
         <div className="chips" role="group" aria-label="Filter by category">
@@ -359,6 +361,7 @@ function CheckStep({ onBack, onNext }: { onBack: () => void; onNext: () => void 
       <p className="muted">
         {ids.length} courses · {totalCredits(ids)} credits
       </p>
+      <TermStrip keys={['creditLimit', 'prerequisite', 'clash', 'group']} />
 
       <Card>
         <ul className="checklist" aria-label="Registration rule checks">
@@ -704,6 +707,28 @@ function ReviewStep({ onEdit, onSubmitted }: { onEdit: () => void; onSubmitted: 
   );
 }
 
+/* ---------- Change history (audit trail) ---------- */
+
+function ChangeHistory() {
+  const { state } = useStore();
+  if (!state.registrationLog.length) return null;
+  return (
+    <Card title="Change history" icon="activity">
+      <ol className="audit-list">
+        {state.registrationLog.map((e) => (
+          <li key={e.id}>
+            <span className="audit-when">{formatDateTime(e.date)}</span>
+            <span>
+              <strong>{e.action}</strong> <span className="muted-sm">by {e.actor}</span>
+              <span className="muted-sm block">{e.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
 /* ---------- Step 4: confirmation / summary ---------- */
 
 function Summary({ justSubmitted }: { justSubmitted: boolean }) {
@@ -779,6 +804,7 @@ function Summary({ justSubmitted }: { justSubmitted: boolean }) {
           <Card title="Weekly timetable" icon="calendar">
             <WeeklyTimetable ids={reg.submittedIds} />
           </Card>
+          <ChangeHistory />
           <Alert tone="info" title="Lectures start 18 Jan 2027">
             Changes allowed until {formatDateTime(REGISTRATION_RULES.deadline)}.
           </Alert>

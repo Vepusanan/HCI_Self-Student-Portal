@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Icon } from '../components/Icon';
+import { TermStrip } from '../components/Term';
 import {
   Alert,
   Button,
@@ -207,6 +208,7 @@ function NewRequest({ onTrack }: { onTrack: (ref: string) => void }) {
         </div>
       )}
 
+      <TermStrip keys={['reference', 'rescrutiny']} />
       <Card title="1. Type">
         <fieldset className={`fieldset${errors.category ? ' field-error' : ''}`} aria-describedby={errors.category ? 'cat-error' : undefined}>
           <legend className="field-label">

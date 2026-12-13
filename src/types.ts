@@ -142,12 +142,62 @@ export interface Settings {
   phone: string;
   emailNotifications: boolean;
   smsNotifications: boolean;
-  largerText: boolean;
+  /** Text size multiplier, 0.875–1.5 (100% = 1). */
+  fontScale: number;
+  highContrast: boolean;
+  reduceMotion: boolean;
+  underlineLinks: boolean;
+  textSpacing: boolean;
+  readableFont: boolean;
   theme: 'light' | 'dark';
+}
+
+/** A row in the registration change history (Challenge D – audit trail for academic records). */
+export interface AuditEntry {
+  id: string;
+  date: string;
+  actor: 'Student' | 'Staff';
+  action: string;
+  detail: string;
+}
+
+/** Minimal student identity used in the staff console. */
+export interface StudentRef {
+  name: string;
+  regNo: string;
+  programme: string;
+}
+
+/** Records belonging to other (mock) students, visible only in the staff console. */
+export interface StaffRequest extends AdminRequest {
+  student: StudentRef;
+}
+export interface StaffTransaction extends Transaction {
+  student: StudentRef;
+}
+export interface StaffRegistration {
+  student: StudentRef;
+  status: 'Not started' | 'Draft' | 'Submitted';
+  courses: number;
+  credits: number;
+  reference?: string;
+  updatedAt: string;
+  flag?: string;
+}
+
+export interface StaffActivity {
+  id: string;
+  date: string;
+  icon: string;
+  text: string;
 }
 
 export interface AppState {
   registration: RegistrationState;
+  registrationLog: AuditEntry[];
+  otherRequests: StaffRequest[];
+  otherTransactions: StaffTransaction[];
+  staffLog: StaffActivity[];
   fees: Fee[];
   transactions: Transaction[];
   requests: AdminRequest[];

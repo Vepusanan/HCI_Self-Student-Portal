@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { REGISTRATION_RULES, student, UNIVERSITY } from '../data/mockData';
+import { staffUser } from '../data/staffData';
 import { daysUntil, formatRelative } from '../lib/format';
 import { navigate } from '../lib/router';
 import { useStore } from '../state/store';
 import type { AppNotification } from '../types';
+import { DisplayOptions } from './DisplayOptions';
 import { Icon } from './Icon';
 import { Button } from './ui';
 
@@ -22,11 +24,40 @@ export const NAV_SECTIONS = [
       { path: '/fees', label: 'Fees & Payments', icon: 'wallet' },
       { path: '/requests', label: 'Administrative Requests', icon: 'file' },
       { path: '/notifications', label: 'Notifications', icon: 'bell' },
+      { path: '/help', label: 'Help & Glossary', icon: 'info' },
+    ],
+  },
+];
+
+export const STAFF_NAV_SECTIONS = [
+  {
+    title: 'Staff console',
+    items: [
+      { path: '/staff', label: 'Overview', icon: 'home' },
+      { path: '/staff/requests', label: 'Request queue', icon: 'file' },
+      { path: '/staff/payments', label: 'Payment checks', icon: 'wallet' },
+      { path: '/staff/registrations', label: 'Registrations', icon: 'book' },
+      { path: '/staff/students', label: 'Student lookup', icon: 'search' },
     ],
   },
 ];
 
 export const NAV = NAV_SECTIONS.flatMap((s) => s.items);
+export const STAFF_NAV = STAFF_NAV_SECTIONS.flatMap((s) => s.items);
+
+export type Mode = 'student' | 'staff';
+
+/** Counts that drive the staff badges (open requests, payments awaiting bank confirmation). */
+export function useStaffCounts() {
+  const { state } = useStore();
+  const allRequests = [...state.requests, ...state.otherRequests];
+  const allTxns = [...state.transactions, ...state.otherTransactions];
+  return {
+    newRequests: allRequests.filter((r) => r.status === 'Submitted').length,
+    openRequests: allRequests.filter((r) => r.status === 'Submitted' || r.status === 'Under Review').length,
+    pendingPayments: allTxns.filter((t) => t.status === 'Pending').length,
+  };
+}
 
 export const notificationIcon: Record<AppNotification['type'], string> = {
   registration: 'book',
@@ -63,16 +94,21 @@ function usePopover() {
   return { open, setOpen, wrapRef, triggerRef };
 }
 
-function Brand({ compact }: { compact?: boolean }) {
+function Brand({ compact, mode = 'student' }: { compact?: boolean; mode?: Mode }) {
+  const sub = mode === 'staff' ? 'Staff Console' : UNIVERSITY.portal;
   return (
-    <a href="#/dashboard" className="brand" aria-label={`${UNIVERSITY.name} ${UNIVERSITY.portal} – go to dashboard`}>
+    <a
+      href={mode === 'staff' ? '#/staff' : '#/dashboard'}
+      className="brand"
+      aria-label={`${UNIVERSITY.name} ${sub} – go to ${mode === 'staff' ? 'overview' : 'dashboard'}`}
+    >
       <span className="brand-mark" aria-hidden="true">
         <Icon name="graduation" size={20} />
       </span>
       {!compact && (
         <span className="brand-text">
           <span className="brand-name">{UNIVERSITY.name}</span>
-          <span className="brand-sub">{UNIVERSITY.portal}</span>
+          <span className="brand-sub">{sub}</span>
         </span>
       )}
     </a>
@@ -97,10 +133,43 @@ function SidebarPromo({ onNavigate }: { onNavigate: () => void }) {
   );
 }
 
-export function Sidebar({ current, mobileOpen, onCloseMobile }: { current: string; mobileOpen: boolean; onCloseMobile: () => void }) {
+function StaffPromo({ onNavigate }: { onNavigate: () => void }) {
+  const { openRequests, pendingPayments } = useStaffCounts();
+  return (
+    <div className="promo">
+      <span className="promo-icon" aria-hidden="true">
+        <Icon name="file" size={22} />
+      </span>
+      <p className="promo-title">
+        {openRequests} open requests · {pendingPayments} payments to check
+      </p>
+      <a href="#/staff/requests" className="btn btn-promo btn-sm" onClick={onNavigate}>
+        Open queue
+      </a>
+    </div>
+  );
+}
+
+export function Sidebar({
+  current,
+  mobileOpen,
+  onCloseMobile,
+  mode = 'student',
+}: {
+  current: string;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+  mode?: Mode;
+}) {
   const { state, toggleSidebar } = useStore();
   const collapsed = state.sidebarCollapsed;
   const unread = state.notifications.filter((n) => !n.read).length;
+  const staff = useStaffCounts();
+  const sections = mode === 'staff' ? STAFF_NAV_SECTIONS : NAV_SECTIONS;
+  const count = (path: string) =>
+    path === '/notifications' ? unread : path === '/staff/requests' ? staff.openRequests : path === '/staff/payments' ? staff.pendingPayments : 0;
+  const countLabel = (path: string, n: number) =>
+    path === '/notifications' ? `${n} unread` : path === '/staff/requests' ? `${n} open` : `${n} pending`;
   const drawerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -121,13 +190,13 @@ export function Sidebar({ current, mobileOpen, onCloseMobile }: { current: strin
         id="main-nav"
       >
         <div className="sidebar-top">
-          <Brand compact={collapsed && !mobileOpen} />
+          <Brand compact={collapsed && !mobileOpen} mode={mode} />
           <button className="icon-btn sidebar-close" onClick={onCloseMobile} aria-label="Close navigation menu">
             <Icon name="x" />
           </button>
         </div>
         <nav aria-label="Main navigation">
-          {NAV_SECTIONS.map((section) => (
+          {sections.map((section) => (
             <div className="nav-section" key={section.title}>
               <h2 className="nav-heading">{section.title}</h2>
               <ul className="nav-list">
@@ -146,9 +215,9 @@ export function Sidebar({ current, mobileOpen, onCloseMobile }: { current: strin
                           <Icon name={item.icon} size={18} />
                         </span>
                         <span className="nav-label">{item.label}</span>
-                        {item.path === '/notifications' && unread > 0 && (
-                          <span className="nav-count" aria-label={`${unread} unread`}>
-                            {unread}
+                        {count(item.path) > 0 && (
+                          <span className="nav-count" aria-label={countLabel(item.path, count(item.path))}>
+                            {count(item.path)}
                           </span>
                         )}
                       </a>
@@ -160,13 +229,24 @@ export function Sidebar({ current, mobileOpen, onCloseMobile }: { current: strin
           ))}
         </nav>
         <div className="sidebar-bottom">
-          {!collapsed || mobileOpen ? <SidebarPromo onNavigate={onCloseMobile} /> : null}
-          <a className="sidebar-help" href="tel:+94112345678" aria-label="Help: call Student Services, 011 234 5678" title="Help: 011 234 5678">
-            <Icon name="phone" size={18} />
-            <span className="nav-label">
-              Help · 011 234 5678
-            </span>
-          </a>
+          {!collapsed || mobileOpen ? (
+            mode === 'staff' ? (
+              <StaffPromo onNavigate={onCloseMobile} />
+            ) : (
+              <SidebarPromo onNavigate={onCloseMobile} />
+            )
+          ) : null}
+          {mode === 'staff' ? (
+            <a className="sidebar-help" href="tel:+94112342100" aria-label="IT help desk, extension 2100" title="IT help desk · ext 2100">
+              <Icon name="phone" size={18} />
+              <span className="nav-label">IT help desk · ext 2100</span>
+            </a>
+          ) : (
+            <a className="sidebar-help" href="tel:+94112345678" aria-label="Help: call Student Services, 011 234 5678" title="Help: 011 234 5678">
+              <Icon name="phone" size={18} />
+              <span className="nav-label">Help · 011 234 5678</span>
+            </a>
+          )}
           <button
             className="nav-link collapse-btn"
             onClick={toggleSidebar}
@@ -280,9 +360,17 @@ function NotificationsMenu() {
   );
 }
 
-function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
+function ProfileMenu({ onSignOut, mode }: { onSignOut: () => void; mode: Mode }) {
   const { open, setOpen, wrapRef, triggerRef } = usePopover();
-  const initials = `${student.firstName[0]}${student.lastName[0]}`;
+  const staff = mode === 'staff';
+  const name = staff ? staffUser.name : `${student.firstName} ${student.lastName}`;
+  const initials = name
+    .split(' ')
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2);
+  const idLine = staff ? staffUser.staffId : student.regNo;
+  const roleLine = staff ? staffUser.role : student.programme;
   return (
     <div className="popover-wrap" ref={wrapRef}>
       <button
@@ -297,10 +385,8 @@ function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
           {initials}
         </span>
         <span className="profile-text">
-          <span className="profile-name">
-            {student.firstName} {student.lastName}
-          </span>
-          <span className="profile-reg">{student.regNo}</span>
+          <span className="profile-name">{name}</span>
+          <span className="profile-reg">{idLine}</span>
         </span>
         <Icon name="chevronDown" size={16} className="profile-chev" />
         <span className="sr-only">Open profile menu</span>
@@ -312,22 +398,30 @@ function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
               {initials}
             </span>
             <div>
-              <p className="profile-name">
-                {student.firstName} {student.lastName}
-              </p>
-              <p className="muted-sm">{student.regNo}</p>
-              <p className="muted-sm">{student.programme}</p>
+              <p className="profile-name">{name}</p>
+              <p className="muted-sm">{idLine}</p>
+              <p className="muted-sm">{roleLine}</p>
             </div>
           </div>
           <ul className="menu" role="menu" aria-label="Profile">
+            {!staff && (
+              <>
+                <li role="none">
+                  <a role="menuitem" href="#/profile" className="menu-item" onClick={() => setOpen(false)}>
+                    <Icon name="user" size={18} /> My profile
+                  </a>
+                </li>
+                <li role="none">
+                  <a role="menuitem" href="#/profile?tab=settings" className="menu-item" onClick={() => setOpen(false)}>
+                    <Icon name="settings" size={18} /> Settings
+                  </a>
+                </li>
+              </>
+            )}
             <li role="none">
-              <a role="menuitem" href="#/profile" className="menu-item" onClick={() => setOpen(false)}>
-                <Icon name="user" size={18} /> My profile
-              </a>
-            </li>
-            <li role="none">
-              <a role="menuitem" href="#/profile?tab=settings" className="menu-item" onClick={() => setOpen(false)}>
-                <Icon name="settings" size={18} /> Settings
+              <a role="menuitem" href={staff ? '#/dashboard' : '#/staff'} className="menu-item" onClick={() => setOpen(false)}>
+                <Icon name="refresh" size={18} /> {staff ? 'Switch to student view' : 'Switch to staff view'}
+                <span className="menu-tag">Demo</span>
               </a>
             </li>
             <li role="none">
@@ -365,6 +459,50 @@ export function ThemeToggle() {
   );
 }
 
+/** Top-bar panel with text size, contrast, font, spacing, link and motion options. */
+function AccessibilityMenu() {
+  const { open, setOpen, wrapRef, triggerRef } = usePopover();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) panelRef.current?.querySelector<HTMLElement>('.ts-btn')?.focus();
+  }, [open]);
+  const close = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+  return (
+    <div className="popover-wrap" ref={wrapRef}>
+      <button
+        ref={triggerRef}
+        className="icon-btn topbar-btn"
+        aria-label="Accessibility options"
+        title="Accessibility options"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-controls="a11y-panel"
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="accessibility" size={22} />
+      </button>
+      {open && (
+        <div className="popover popover-a11y" id="a11y-panel" role="dialog" aria-labelledby="a11y-title" ref={panelRef}>
+          <div className="popover-header">
+            <h2 className="popover-title" id="a11y-title">
+              Accessibility
+            </h2>
+            <button className="icon-btn icon-btn-sm" aria-label="Close accessibility options" onClick={close}>
+              <Icon name="x" size={18} />
+            </button>
+          </div>
+          <div className="popover-body">
+            <DisplayOptions idPrefix="pop" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Opens the "Submit a request" form, even if the Requests page is already showing another tab. */
 function openNewRequest() {
   if (window.location.hash.startsWith('#/requests')) {
@@ -375,7 +513,7 @@ function openNewRequest() {
   }
 }
 
-export function Topbar({ onOpenMobile, onSignOut }: { onOpenMobile: () => void; onSignOut: () => void }) {
+export function Topbar({ onOpenMobile, onSignOut, mode = 'student' }: { onOpenMobile: () => void; onSignOut: () => void; mode?: Mode }) {
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -383,24 +521,37 @@ export function Topbar({ onOpenMobile, onSignOut }: { onOpenMobile: () => void; 
           <Icon name="menu" size={22} />
         </button>
         <div className="topbar-brand-mobile">
-          <Brand />
+          <Brand mode={mode} />
         </div>
         <div className="term-pill">
-          <Icon name="calendar" size={16} />
+          <Icon name={mode === 'staff' ? 'shield' : 'calendar'} size={16} />
           <span>
-            <span className="sr-only">Current term: </span>
-            <strong>{UNIVERSITY.academicYear}</strong> · {UNIVERSITY.semester}
+            {mode === 'staff' ? (
+              <>
+                <strong>Staff view</strong> · {staffUser.office}
+              </>
+            ) : (
+              <>
+                <span className="sr-only">Current term: </span>
+                <strong>{UNIVERSITY.academicYear}</strong> · {UNIVERSITY.semester}
+              </>
+            )}
           </span>
         </div>
       </div>
       <div className="topbar-right">
+        <AccessibilityMenu />
         <ThemeToggle />
-        <button className="btn btn-primary btn-md topbar-cta" onClick={openNewRequest}>
-          <Icon name="plus" size={18} />
-          <span>New Request</span>
-        </button>
-        <NotificationsMenu />
-        <ProfileMenu onSignOut={onSignOut} />
+        {mode === 'student' && (
+          <>
+            <button className="btn btn-primary btn-md topbar-cta" onClick={openNewRequest}>
+              <Icon name="plus" size={18} />
+              <span>New Request</span>
+            </button>
+            <NotificationsMenu />
+          </>
+        )}
+        <ProfileMenu onSignOut={onSignOut} mode={mode} />
       </div>
     </header>
   );
@@ -421,6 +572,16 @@ export function SignedOutScreen() {
         <div className="row-gap">
           <Button onClick={signIn} icon="arrowRight">
             Return
+          </Button>
+          <Button
+            variant="secondary"
+            icon="shield"
+            onClick={() => {
+              navigate('/staff');
+              signIn();
+            }}
+          >
+            Staff view
           </Button>
           <Button
             variant="secondary"
@@ -452,16 +613,26 @@ export function SkipLink() {
   );
 }
 
-export function Shell({ current, children, onSignOut }: { current: string; children: ReactNode; onSignOut: () => void }) {
+export function Shell({
+  current,
+  children,
+  onSignOut,
+  mode = 'student',
+}: {
+  current: string;
+  children: ReactNode;
+  onSignOut: () => void;
+  mode?: Mode;
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
   const { state } = useStore();
   return (
-    <div className={`app${state.sidebarCollapsed ? ' app-collapsed' : ''}${state.settings.largerText ? ' text-lg' : ''}`}>
+    <div className={`app${state.sidebarCollapsed ? ' app-collapsed' : ''}${mode === 'staff' ? ' app-staff' : ''}`}>
       <SkipLink />
-      <Sidebar current={current} mobileOpen={mobileOpen} onCloseMobile={closeMobile} />
+      <Sidebar current={current} mobileOpen={mobileOpen} onCloseMobile={closeMobile} mode={mode} />
       <div className="main-col">
-        <Topbar onOpenMobile={() => setMobileOpen(true)} onSignOut={onSignOut} />
+        <Topbar onOpenMobile={() => setMobileOpen(true)} onSignOut={onSignOut} mode={mode} />
         <main id="main-content" className="content" tabIndex={-1}>
           {children}
         </main>

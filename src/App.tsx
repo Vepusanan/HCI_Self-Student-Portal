@@ -1,19 +1,26 @@
 import { useEffect, useState } from 'react';
-import { NAV, Shell, SignedOutScreen } from './components/Layout';
+import { NAV, Shell, SignedOutScreen, STAFF_NAV } from './components/Layout';
 import { ConfirmDialog, ToastProvider } from './components/ui';
 import { UNIVERSITY } from './data/mockData';
 import { useRoute } from './lib/router';
 import Dashboard from './pages/Dashboard';
 import Fees from './pages/Fees';
+import Help from './pages/Help';
 import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
 import Registration from './pages/Registration';
 import Requests from './pages/Requests';
 import Results from './pages/Results';
+import StaffOverview from './pages/staff/StaffOverview';
+import StaffPayments from './pages/staff/StaffPayments';
+import StaffRegistrations from './pages/staff/StaffRegistrations';
+import StaffRequests from './pages/staff/StaffRequests';
+import StaffStudents from './pages/staff/StaffStudents';
 import { StoreProvider, useStore } from './state/store';
 
 const TITLES: Record<string, string> = {
   ...Object.fromEntries(NAV.map((n) => [n.path, n.label])),
+  ...Object.fromEntries(STAFF_NAV.map((n) => [n.path, n.label])),
   '/profile': 'My Profile',
 };
 
@@ -21,11 +28,12 @@ function Portal() {
   const route = useRoute();
   const { state, signOut } = useStore();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const path = TITLES[route.path] ? route.path : '/dashboard';
+  const path = TITLES[route.path] ? route.path : route.path.startsWith('/staff') ? '/staff' : '/dashboard';
+  const mode = path.startsWith('/staff') ? 'staff' : 'student';
 
   // Announce page changes: update document title, scroll to top, and move focus to the page heading.
   useEffect(() => {
-    document.title = `${TITLES[path]} · ${UNIVERSITY.name} ${UNIVERSITY.portal}`;
+    document.title = `${TITLES[path]} · ${UNIVERSITY.name} ${path.startsWith('/staff') ? 'Staff Console' : UNIVERSITY.portal}`;
     window.scrollTo(0, 0);
     const h = document.getElementById('page-title');
     if (h && document.activeElement !== document.body) h.focus({ preventScroll: true });
@@ -50,6 +58,24 @@ function Portal() {
     case '/notifications':
       page = <Notifications />;
       break;
+    case '/help':
+      page = <Help />;
+      break;
+    case '/staff':
+      page = <StaffOverview />;
+      break;
+    case '/staff/requests':
+      page = <StaffRequests key={route.query.get('status') ?? 'queue'} selectedRef={route.query.get('ref') ?? undefined} initialStatus={route.query.get('status') ?? undefined} />;
+      break;
+    case '/staff/payments':
+      page = <StaffPayments />;
+      break;
+    case '/staff/registrations':
+      page = <StaffRegistrations />;
+      break;
+    case '/staff/students':
+      page = <StaffStudents key={route.query.get('q') ?? ''} initialQuery={route.query.get('q') ?? ''} />;
+      break;
     case '/profile':
       page = <Profile tab={route.query.get('tab') === 'settings' ? 'settings' : 'details'} />;
       break;
@@ -59,7 +85,7 @@ function Portal() {
 
   return (
     <>
-      <Shell current={path} onSignOut={() => setConfirmSignOut(true)}>
+      <Shell current={path} mode={mode} onSignOut={() => setConfirmSignOut(true)}>
         {page}
       </Shell>
       <ConfirmDialog
