@@ -57,6 +57,13 @@ export const defaultSettings: Settings = {
   textSpacing: false,
   readableFont: false,
   theme: 'dark',
+  voiceRate: 1,
+  voiceName: '',
+  voiceReplies: true,
+  voiceAnnouncePages: false,
+  voiceSpeakFocus: false,
+  voiceContinuous: false,
+  voiceShortcuts: true,
 };
 
 const SEM = 'Semester 2 · 2026/2027';

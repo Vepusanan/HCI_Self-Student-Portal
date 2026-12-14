@@ -1,8 +1,17 @@
+import { useEffect } from 'react';
 import { Icon } from '../components/Icon';
 import { Card, PageHeader } from '../components/ui';
+import { VoiceCommandReference } from '../components/VoiceAssistant';
 import { FAQ, GLOSSARY } from '../data/glossary';
 
-export default function Help() {
+export default function Help({ section }: { section?: string }) {
+  useEffect(() => {
+    if (section !== 'voice') return;
+    // Wait a frame: the app scrolls to the top on every page change, after this effect.
+    const id = requestAnimationFrame(() => document.getElementById('voice')?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(id);
+  }, [section]);
+
   return (
     <div className="page">
       <PageHeader title="Help & Glossary" description="Plain-language answers and contacts" />
@@ -58,6 +67,17 @@ export default function Help() {
             ))}
           </dl>
         </Card>
+        <div id="voice" className="span-3">
+          <Card title="Voice assistant: what you can say" icon="mic">
+            <p className="voice-intro">
+              Open the <strong>microphone button</strong> in the top bar, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, then say a
+              command after the tone. Use the words you can see on buttons and links. Read aloud works in all modern browsers; voice commands
+              work in Chrome, Edge and Safari. Change the voice, speed and options in{' '}
+              <a href="#/profile?tab=voice">Profile → Voice assistant</a>.
+            </p>
+            <VoiceCommandReference />
+          </Card>
+        </div>
       </div>
     </div>
   );

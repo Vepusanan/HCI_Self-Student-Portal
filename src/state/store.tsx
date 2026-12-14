@@ -30,6 +30,25 @@ const prefersDark = () => typeof window !== 'undefined' && window.matchMedia?.('
 const prefers = (q: string) => typeof window !== 'undefined' && Boolean(window.matchMedia?.(q).matches);
 
 export const FONT_SCALES = [0.875, 1, 1.125, 1.25, 1.375, 1.5];
+export const VOICE_RATES = [0.75, 1, 1.25, 1.5];
+
+/** Preferences that survive "Reset demo data". */
+const PRESERVED_SETTINGS: (keyof Settings)[] = [
+  'theme',
+  'fontScale',
+  'highContrast',
+  'reduceMotion',
+  'underlineLinks',
+  'textSpacing',
+  'readableFont',
+  'voiceRate',
+  'voiceName',
+  'voiceReplies',
+  'voiceAnnouncePages',
+  'voiceSpeakFocus',
+  'voiceContinuous',
+  'voiceShortcuts',
+];
 
 export type DisplaySettings = Pick<Settings, 'fontScale' | 'highContrast' | 'reduceMotion' | 'underlineLinks' | 'textSpacing' | 'readableFont'>;
 
@@ -81,6 +100,8 @@ function load(): AppState {
     // Older saved data used a single "larger text" switch.
     if (legacy?.largerText && legacy.fontScale === undefined) merged.settings.fontScale = 1.125;
     if (!FONT_SCALES.includes(merged.settings.fontScale)) merged.settings.fontScale = 1;
+    if (!VOICE_RATES.includes(merged.settings.voiceRate)) merged.settings.voiceRate = 1;
+    delete (merged.settings as Partial<Settings> & { voiceEnabled?: boolean }).voiceEnabled;
     // Older saved data could be "draft" with nothing selected; treat that as not started.
     if (merged.registration.status === 'draft' && !merged.registration.selectedIds.length) {
       merged.registration = { ...merged.registration, status: 'not-started' };
@@ -487,10 +508,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const resetDemo = useCallback(
     () =>
       setState((s) => {
-        // Keep the student's display and accessibility preferences; reset only the demo data.
-        const { theme, fontScale, highContrast, reduceMotion, underlineLinks, textSpacing, readableFont } = s.settings;
+        // Keep the student's display, accessibility and voice preferences; reset only the demo data.
         const base = initialState();
-        return { ...base, settings: { ...base.settings, theme, fontScale, highContrast, reduceMotion, underlineLinks, textSpacing, readableFont } };
+        const kept = Object.fromEntries(PRESERVED_SETTINGS.map((k) => [k, s.settings[k]])) as Partial<Settings>;
+        return { ...base, settings: { ...base.settings, ...kept } };
       }),
     [],
   );

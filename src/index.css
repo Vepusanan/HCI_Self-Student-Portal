@@ -3779,6 +3779,278 @@ html[data-readable-font] {
 .popover-a11y .display-options .settings-list {
   grid-template-columns: 1fr;
 }
+.a11y-voice {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- Voice assistant ---------- */
+.popover-voice {
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100vh - var(--topbar-h) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.voice-panel-body {
+  display: grid;
+  gap: 16px;
+}
+.voice-section {
+  display: grid;
+  gap: 10px;
+}
+.voice-h {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.voice-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.voice-actions .btn:first-child {
+  grid-column: 1 / -1;
+}
+.btn-block {
+  width: 100%;
+}
+.voice-status {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+.voice-note {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  color: var(--info-text);
+  font-size: 0.9rem;
+}
+.voice-privacy {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.voice-privacy .icon {
+  flex: none;
+  margin-top: 3px;
+}
+.voice-footer {
+  justify-content: space-between;
+}
+.voice-trigger-live {
+  color: var(--accent-text);
+}
+.voice-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--surface);
+  animation: voice-pulse 1.2s ease-in-out infinite;
+}
+.topbar-btn {
+  position: relative;
+}
+@keyframes voice-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* The item being read aloud: a dark ring inside a yellow ring, so it stands out (3:1, WCAG 1.4.11) on light
+   and dark surfaces alike. Text colours are left alone so contrast is never reduced. */
+[data-voice-current] {
+  outline: 3px solid var(--accent) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--text) !important;
+  border-radius: 6px;
+  scroll-margin: 120px 0;
+}
+[data-high-contrast] [data-voice-current] {
+  outline-width: 4px !important;
+}
+
+/* Floating controls while reading or listening */
+.voice-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(560px, calc(100vw - 24px));
+  padding: 10px 10px 10px 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--accent-text);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.voice-bar-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.voice-bar-listening {
+  background: var(--danger);
+  color: #fff;
+  animation: voice-pulse 1.2s ease-in-out infinite;
+}
+.voice-bar-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.3;
+}
+.voice-bar-detail {
+  font-size: 0.88rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.voice-bar .icon-btn {
+  width: 44px;
+  height: 44px;
+}
+.voice-bar .icon-btn:hover {
+  background: var(--hover);
+}
+
+/* Voice settings and command reference */
+.voice-options {
+  display: grid;
+  gap: 8px;
+}
+.voice-top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.voice-field {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.voice-pick {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.voice-pick select {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.voice-options .settings-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  column-gap: 32px;
+}
+.voice-intro {
+  margin-bottom: 16px;
+  color: var(--text-2);
+  max-width: 75ch;
+}
+.voice-ref {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px 32px;
+}
+.voice-ref-group {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.voice-ref-list {
+  display: grid;
+  gap: 0;
+}
+.voice-ref-list > div {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.voice-ref-list dt {
+  font-weight: 600;
+  color: var(--text);
+}
+.voice-ref-list dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+/* Wide screens: keep the bar clear of the toast stack on the right */
+@media (min-width: 1100px) {
+  .voice-bar {
+    left: auto;
+    right: 420px;
+    transform: none;
+    width: min(560px, calc(100vw - 440px - var(--sidebar-w, 0px)));
+  }
+}
+@media (max-width: 640px) {
+  .voice-bar {
+    bottom: 12px;
+    gap: 8px;
+  }
+  .popover-voice {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: calc(var(--topbar-h) + 4px);
+    width: auto;
+  }
+}
+@media print {
+  .voice-bar {
+    display: none !important;
+  }
+  [data-voice-current] {
+    outline: none !important;
+    background: none !important;
+  }
+}
 .ts-group {
   display: grid;
   gap: 8px;

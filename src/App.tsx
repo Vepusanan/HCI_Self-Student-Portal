@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NAV, Shell, SignedOutScreen, STAFF_NAV } from './components/Layout';
 import { ConfirmDialog, ToastProvider } from './components/ui';
+import { VoiceProvider } from './components/VoiceAssistant';
 import { UNIVERSITY } from './data/mockData';
 import { useRoute } from './lib/router';
 import Dashboard from './pages/Dashboard';
@@ -59,7 +60,7 @@ function Portal() {
       page = <Notifications />;
       break;
     case '/help':
-      page = <Help />;
+      page = <Help key={route.query.get('section') ?? 'help'} section={route.query.get('section') ?? undefined} />;
       break;
     case '/staff':
       page = <StaffOverview />;
@@ -77,7 +78,7 @@ function Portal() {
       page = <StaffStudents key={route.query.get('q') ?? ''} initialQuery={route.query.get('q') ?? ''} />;
       break;
     case '/profile':
-      page = <Profile tab={route.query.get('tab') === 'settings' ? 'settings' : 'details'} />;
+      page = <Profile key={route.query.get('tab') ?? 'details'} tab={(['settings', 'voice'] as const).find((t) => t === route.query.get('tab')) ?? 'details'} />;
       break;
     default:
       page = <Dashboard />;
@@ -113,7 +114,9 @@ export default function App() {
   return (
     <StoreProvider>
       <ToastProvider>
-        <Portal />
+        <VoiceProvider>
+          <Portal />
+        </VoiceProvider>
       </ToastProvider>
     </StoreProvider>
   );

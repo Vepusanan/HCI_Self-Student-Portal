@@ -76,3 +76,16 @@ Open the **accessibility button** in the top bar, or go to **Profile → Display
 | Wider spacing | Extra line, word and letter spacing (WCAG 1.4.12) |
 | Underline links | Links don't rely on colour alone |
 | Reduce motion | Turns off animations (also follows the OS setting) |
+
+### Voice assistant (for blind and low-vision students)
+
+Open the **microphone button** in the top bar. Settings are in **Profile → Voice assistant** (`#/profile?tab=voice`); the full command list is in **Help → Voice assistant** (`#/help?section=voice`). It uses the browser's built-in Web Speech API, with no extra service or library.
+
+| Feature | What it does |
+| --- | --- |
+| Read aloud | Reads the page (or an open dialog, or selected text) one item at a time: headings, paragraphs, list items, table rows with their column headers, and controls with their name, type and state. The current item gets a two-colour ring and scrolls into view. Pause, resume, next, previous, stop and 4 speeds. Works in all modern browsers |
+| Voice commands | Press to talk (or **Keep listening**), with a tone when the microphone opens and closes. “Go to fees”, “Click pay now”, “Turn on SMS deadline reminders”, “Focus subject” → “Type …”, “Where am I?”, “List headings”, “Read notifications”, “Bigger text”, “Dark mode”, “What can I say?”. Chrome, Edge and Safari |
+| Shortcuts | <kbd>Alt</kbd>+<kbd>Shift</kbd>+ **V** listen · **R** read · **P** pause · **N**/**B** next/previous · **F** focused item · **S** stop. Pressing <kbd>Ctrl</kbd> on its own stops speech |
+| Options | Voice, speed, spoken replies, announce page changes, read items on focus, keep listening, keyboard shortcuts on/off |
+
+How it follows WCAG 2.2 AA: nothing speaks on its own unless the student turns it on, and every sound can be paused or stopped (1.4.2, 2.2.2). Every voice feature also works by keyboard and mouse (2.1.1). Shortcuts need two modifier keys and can be turned off (2.1.4). “Click …” matches the words shown on buttons (2.5.3 Label in Name). Results are announced in a polite live region without moving focus (4.1.3). The highlight uses a ring with at least 3:1 contrast and never changes text colour (1.4.11). Inside an open dialog, commands act only on that dialog. The microphone runs only after the student asks, and a privacy note explains that the browser's speech service may process the audio.

@@ -150,6 +150,20 @@ export interface Settings {
   textSpacing: boolean;
   readableFont: boolean;
   theme: 'light' | 'dark';
+  /** Voice assistant: speaking rate, 0.75–1.5 (1 = normal). */
+  voiceRate: number;
+  /** Voice assistant: name of the chosen speech-synthesis voice ('' = browser default). */
+  voiceName: string;
+  /** Speak short replies to voice commands (turn off if a screen reader already reads status messages). */
+  voiceReplies: boolean;
+  /** Say the page name after moving to a new page. */
+  voiceAnnouncePages: boolean;
+  /** Read out each item as it receives keyboard focus. */
+  voiceSpeakFocus: boolean;
+  /** Keep listening for more commands after each one (otherwise press-to-talk). */
+  voiceContinuous: boolean;
+  /** Alt + Shift keyboard shortcuts for the voice assistant (WCAG 2.1.4: can be turned off). */
+  voiceShortcuts: boolean;
 }
 
 /** A row in the registration change history (Challenge D – audit trail for academic records). */

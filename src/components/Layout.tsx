@@ -8,6 +8,7 @@ import type { AppNotification } from '../types';
 import { DisplayOptions } from './DisplayOptions';
 import { Icon } from './Icon';
 import { Button } from './ui';
+import { VoiceAssistantButton, VoiceQuickActions } from './VoiceAssistant';
 
 export const NAV_SECTIONS = [
   {
@@ -496,6 +497,7 @@ function AccessibilityMenu() {
           </div>
           <div className="popover-body">
             <DisplayOptions idPrefix="pop" />
+            <VoiceQuickActions onNavigate={() => setOpen(false)} />
           </div>
         </div>
       )}
@@ -541,6 +543,7 @@ export function Topbar({ onOpenMobile, onSignOut, mode = 'student' }: { onOpenMo
       </div>
       <div className="topbar-right">
         <AccessibilityMenu />
+        <VoiceAssistantButton />
         <ThemeToggle />
         {mode === 'student' && (
           <>

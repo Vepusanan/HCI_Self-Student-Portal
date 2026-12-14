@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { DisplayOptions } from '../components/DisplayOptions';
+import { VoiceOptions } from '../components/VoiceAssistant';
 import { Button, Card, ConfirmDialog, describedBy, Field, PageHeader, Toggle, useToast } from '../components/ui';
 import { student, UNIVERSITY } from '../data/mockData';
 import { navigate } from '../lib/router';
 import { useStore } from '../state/store';
 
-export default function Profile({ tab }: { tab: 'details' | 'settings' }) {
+export default function Profile({ tab }: { tab: 'details' | 'settings' | 'voice' }) {
   const { state, updateSettings, resetDemo } = useStore();
   const toast = useToast();
   const [email, setEmail] = useState(state.settings.contactEmail);
@@ -14,7 +15,10 @@ export default function Profile({ tab }: { tab: 'details' | 'settings' }) {
   const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
-    if (tab === 'settings') document.getElementById('settings')?.scrollIntoView({ block: 'start' });
+    if (tab === 'details') return;
+    // Wait a frame: the app scrolls to the top on every page change, after this effect.
+    const id = requestAnimationFrame(() => document.getElementById(tab === 'voice' ? 'voice-settings' : 'settings')?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(id);
   }, [tab]);
 
   const save = (e: FormEvent) => {
@@ -92,6 +96,20 @@ export default function Profile({ tab }: { tab: 'details' | 'settings' }) {
         <div id="settings" className="span-3">
           <Card title="Display & accessibility" icon="accessibility">
             <DisplayOptions idPrefix="profile" />
+          </Card>
+        </div>
+
+        <div id="voice-settings" className="span-3">
+          <Card
+            title="Voice assistant"
+            icon="mic"
+            action={
+              <a href="#/help?section=voice" className="link-btn">
+                All voice commands
+              </a>
+            }
+          >
+            <VoiceOptions idPrefix="profile" />
           </Card>
         </div>
 
